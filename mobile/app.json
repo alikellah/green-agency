@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Green Agency",
+    "slug": "green-agency",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "greenagency",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ma.azuregroup.greenagency"
+    },
+    "android": {
+      "package": "ma.azuregroup.greenagency",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
+      "expo-status-bar",
+      "./plugins/withAndroidCleartext"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "edd9f79c-03bd-49f8-aac8-a8a0348b4c0b"
+      }
+    },
+    "owner": "ali_516"
+  }
+}

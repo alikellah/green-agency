@@ -1,0 +1,22 @@
+# Dépendances Node.js
+node_modules/
+
+# Environnement — JAMAIS commiter ce fichier (contient les credentials)
+.env
+.env.*
+!.env.example
+
+# Base de données SQLite locale
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+prisma/dev.db
+
+# Logs
+*.log
+logs/
+
+# Build / Cache
+dist/
+.cache/

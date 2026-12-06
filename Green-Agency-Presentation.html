@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Green Agency — Guide d'Utilisation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    body {
+      background-color: #F3F6F4;
+      color: #0B0F0C;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    }
+    .slide-canvas {
+      background: #FFFFFF;
+      color: #0B0F0C;
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.08);
+    }
+    @media print {
+      @page {
+        size: 16in 9in;
+        margin: 0;
+      }
+      body {
+        background: #FFFFFF !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .slide-canvas {
+        display: flex !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        page-break-after: always;
+        break-after: page;
+        box-shadow: none !important;
+        margin: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased p-4 md:p-8">
+
+  <!-- Barre de contrôle discrète (masquée à l'impression) -->
+  <div class="no-print max-w-6xl mx-auto mb-6 bg-white px-5 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#86EFAC]">
+    <div class="flex items-center gap-4">
+      <div class="flex items-baseline gap-1 font-black tracking-tight text-lg text-black">
+        <span>green</span><span class="text-[#16A34A]">Agency</span>
+      </div>
+      <span class="text-xs text-neutral-500">Cliquez sur un emplacement d'image pour insérer votre capture d'écran</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="changeSlide(-1)" class="px-3.5 py-1.5 bg-[#ECFDF5] hover:bg-[#DCFCE7] text-black text-xs font-bold transition">
+        Précédent
+      </button>
+      <span id="slideCounter" class="text-xs font-bold px-3 py-1.5 bg-black text-white">
+        01 / 10
+      </span>
+      <button onclick="changeSlide(1)" class="px-3.5 py-1.5 bg-[#ECFDF5] hover:bg-[#DCFCE7] text-black text-xs font-bold transition">
+        Suivant
+      </button>
+      <button id="btnViewMode" onclick="toggleAllSlides()" class="px-3.5 py-1.5 bg-[#ECFDF5] hover:bg-[#DCFCE7] text-black text-xs font-bold transition">
+        Vue complète (10 slides)
+      </button>
+      <button onclick="printAllSlides()" class="px-4 py-1.5 bg-[#4ADE80] hover:bg-[#22C55E] text-black text-xs font-black transition">
+        Exporter en PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Navigation rapide par numéro -->
+  <div id="pillNav" class="no-print max-w-6xl mx-auto mb-6 flex items-center gap-1 overflow-x-auto"></div>
+
+  <!-- Conteneur des slides -->
+  <div id="slidesContainer" class="max-w-6xl mx-auto space-y-10"></div>
+
+  <input type="file" id="screenshotInput" accept="image/*" class="hidden" />
+
+  <script>
+    const SLIDES = [
+      {
+        num: "01",
+        section: "GUIDE UTILISATEUR",
+        title: "GREEN AGENCY",
+        subtitle: "Fonctionnement et navigation de votre application de gestion d'agence",
+        layout: "cover",
+        pillars: [
+          { num: "01", title: "Pilotage des équipements", desc: "Allumez et éteignez climatisation, éclairage et relais en un geste." },
+          { num: "02", title: "Suivi des accès & Scénarios", desc: "Visualisez les entrées et automatisez l'ouverture ou la fermeture." },
+          { num: "03", title: "Consommation & Facture MAD", desc: "Suivez vos kWh et votre coût en Dirhams par tranches tarifaires." }
+        ]
+      },
+      {
+        num: "02",
+        section: "PRINCIPE DE FONCTIONNEMENT",
+        title: "Comment fonctionne l'application ?",
+        subtitle: "Trois éléments reliés ensemble pour piloter votre agence au quotidien.",
+        points: [
+          {
+            num: "01",
+            title: "Serrures connectées iLOQ",
+            text: "Chaque ouverture ou fermeture de porte avec le téléphone est immédiatement reconnue par l'application."
+          },
+          {
+            num: "02",
+            title: "Équipements électriques Shelly",
+            text: "Les modules installés dans le tableau électrique mesurent la consommation et commandent la climatisation, l'éclairage et les prises."
+          },
+          {
+            num: "03",
+            title: "Application Green Agency (Mobile & Web)",
+            text: "Depuis votre téléphone ou votre ordinateur, vous contrôlez vos appareils, programmez vos scénarios et suivez votre facture en MAD."
+          }
+        ],
+        screenshots: [
+          { id: "shot_login", title: "Écran de connexion (Login) avec le logo Green Agency" }
+        ]
+      },
+      {
+        num: "03",
+        section: "NAVIGATION PRINCIPALE",
+        title: "Se repérer dans l'application : les 5 onglets",
+        subtitle: "Toute la navigation se fait depuis la barre située en bas de l'écran.",
+        points: [
+          { num: "01", title: "Accueil", text: "Vue d'ensemble en direct : appareils allumés, puissance instantanée et état des portes." },
+          { num: "02", title: "Appareils", text: "Liste complète des équipements avec interrupteur ON / OFF et bouton d'ajout." },
+          { num: "03", title: "Accès", text: "Journal des ouvertures de portes sur les 7 derniers jours." },
+          { num: "04", title: "Énergie", text: "Suivi de la consommation (kWh), du coût en MAD par tranches et comparaison au mois dernier." },
+          { num: "05", title: "Réglages", text: "Accès aux scénarios automatiques, choix du compteur électrique, thème Clair/Sombre et langue." }
+        ],
+        screenshots: [
+          { id: "shot_tabs", title: "Barre de navigation du bas (Accueil | Appareils | Accès | Énergie | Réglages)" }
+        ]
+      },
+      {
+        num: "04",
+        section: "ONGLET 1 — ACCUEIL",
+        title: "Tableau de bord : votre agence en un coup d'œil",
+        subtitle: "Le premier écran affiche les indicateurs essentiels en temps réel.",
+        points: [
+          { num: "01", title: "Consommation en direct", text: "Affiche la puissance totale appelée à l'instant même (en Watts) ainsi que le cumul en kWh." },
+          { num: "02", title: "Appareils en marche", text: "Indique combien d'équipements sont actuellement actifs dans l'agence." },
+          { num: "03", title: "Activité des portes", text: "Résumé de l'état des serrures et des derniers accès enregistrés." }
+        ],
+        screenshots: [
+          { id: "shot_home", title: "Écran Accueil / Tableau de bord principal" }
+        ]
+      },
+      {
+        num: "05",
+        section: "ONGLET 2 — APPAREILS",
+        title: "Commander un appareil ou en ajouter un nouveau",
+        subtitle: "Agissez directement sur chaque équipement électrique de l'agence.",
+        points: [
+          { num: "01", title: "Interrupteur ON / OFF direct", text: "Actionnez le bouton à droite de chaque équipement pour l'allumer ou l'éteindre instantanément." },
+          { num: "02", title: "Sécurité des équipements critiques", text: "Les appareils sensibles (serveurs, réseau) sont protégés en lecture seule : aucune coupure accidentelle n'est possible." },
+          { num: "03", title: "Ajouter un équipement (bouton +)", text: "Choisissez la catégorie (Relais, Compteur, Éclairage, Climatisation), saisissez son nom, son emplacement et sélectionnez l'appareil détecté." }
+        ],
+        screenshots: [
+          { id: "shot_devices_list", title: "Écran Appareils avec boutons ON / OFF" },
+          { id: "shot_devices_add", title: "Fenêtre Ajouter un équipement" }
+        ]
+      },
+      {
+        num: "06",
+        section: "ONGLET 3 — ACCÈS & NOTIFICATION",
+        title: "Suivi des entrées et confirmation d'ouverture / fermeture",
+        subtitle: "Consultez les passages récents et confirmez votre action en un clic.",
+        points: [
+          { num: "01", title: "Historique limité aux 7 derniers jours", text: "L'application affiche uniquement les accès de la semaine écoulée (collaborateur, porte, date et heure) pour rester claire et rapide." },
+          { num: "02", title: "Notification automatique sur le téléphone", text: "Lorsqu'une serrure est actionnée, une bannière apparaît en haut de l'écran pour vous demander s'il s'agit d'une Ouverture ou d'une Fermeture." },
+          { num: "03", title: "Activation du scénario", text: "Dès que vous appuyez sur Ouverture ou Fermeture, le scénario associé s'exécute automatiquement." }
+        ],
+        screenshots: [
+          { id: "shot_access_log", title: "Écran Accès (Journal des 7 derniers jours)" },
+          { id: "shot_access_notif", title: "Notification Confirmer Ouverture / Fermeture" }
+        ]
+      },
+      {
+        num: "07",
+        section: "AUTOMATISATION — SCÉNARIOS",
+        title: "Créer un scénario d'ouverture ou de fermeture",
+        subtitle: "Programmez l'allumage ou l'extinction automatique de plusieurs appareils à la fois.",
+        points: [
+          { num: "01", title: "Choix du moment", text: "Définissez si le scénario doit se lancer à l'Ouverture de l'agence ou à sa Fermeture." },
+          { num: "02", title: "Sélection de plusieurs serrures", text: "Cochez une ou plusieurs serrures parmi celles disponibles dans votre agence." },
+          { num: "03", title: "Sélection de plusieurs équipements", text: "Cochez tous les appareils à commander (ex. l'ensemble des climatisations et l'éclairage) et choisissez l'action Allumer ou Éteindre." }
+        ],
+        screenshots: [
+          { id: "shot_scenarios", title: "Écran Scénarios (sélection multiple de serrures et d'équipements)" }
+        ]
+      },
+      {
+        num: "08",
+        section: "ONGLET 4 — ÉNERGIE & COÛT",
+        title: "Suivre la consommation et la facture en Dirhams (MAD)",
+        subtitle: "Un suivi précis basé sur le système des tranches tarifaires.",
+        points: [
+          { num: "01", title: "Choix de la date de facturation", text: "Appuyez sur Modifier pour définir le jour exact du début de votre cycle mensuel (du 1 au 28 du mois)." },
+          { num: "02", title: "Indicateurs MAD & Répartition par poste", text: "Visualisez la consommation (kWh), le coût estimé en MAD, la projection de fin de mois et la répartition Climatisation / Éclairage / IT." },
+          { num: "03", title: "Comparaison au mois dernier & Historique", text: "Comparez votre dépense actuelle avec le mois précédent à la même période et consultez l'historique des anciens cycles." }
+        ],
+        screenshots: [
+          { id: "shot_energy_top", title: "Haut de l'écran Énergie (Date, Cartes MAD, Postes, Comparaison M-1)" },
+          { id: "shot_energy_bottom", title: "Bas de l'écran Énergie (Détail des tranches, Historique & Appareils)" }
+        ]
+      },
+      {
+        num: "09",
+        section: "ONGLET 5 — RÉGLAGES",
+        title: "Choisir le mode de comptage et personnaliser l'affichage",
+        subtitle: "Tous les paramètres de l'application sont regroupés au même endroit.",
+        points: [
+          { num: "01", title: "Deux méthodes pour surveiller la consommation (uniquement dans Réglages)", text: "Méthode 1 : Somme des mesures des modules relais Shelly. Méthode 2 : Lecture directe du compteur électrique digital Shelly installé dans l'armoire principale." },
+          { num: "02", title: "Mode Clair / Mode Sombre stable", text: "Passez du mode clair au mode sombre à tout moment, sans jamais perdre votre réglage lors de la navigation." },
+          { num: "03", title: "Changement de langue", text: "Basculez instantanément toute l'interface entre le Français et l'Anglais." }
+        ],
+        screenshots: [
+          { id: "shot_settings", title: "Écran Réglages (Choix Compteur / Somme, Thème Clair/Sombre, Langue)" }
+        ]
+      },
+      {
+        num: "10",
+        section: "INTERFACE WEB",
+        title: "Utilisation sur ordinateur : Espace Client & Espace Admin",
+        subtitle: "Retrouvez toute votre agence sur navigateur web, synchronisée avec le téléphone.",
+        points: [
+          { num: "01", title: "Interface Utilisateur (Responsable d'agence)", text: "Permet de superviser le tableau de bord, piloter les équipements, consulter l'énergie en MAD et gérer les scénarios sur grand écran." },
+          { num: "02", title: "Interface Administrateur (Azure)", text: "Réservée à l'administration : gestion multi-agences, création des utilisateurs et synchronisation automatique avec l'API iLOQ." }
+        ],
+        screenshots: [
+          { id: "shot_web", title: "Capture de l'interface Web sur ordinateur (Espace Client ou Admin)" }
+        ]
+      }
+    ];
+
+    let currentSlide = 0;
+    let showAll = false;
+    let activeSlotId = null;
+
+    function printAllSlides() {
+      const prev = showAll;
+      showAll = true;
+      renderSlides();
+      setTimeout(() => {
+        window.print();
+        showAll = prev;
+        renderSlides();
+      }, 150);
+    }
+
+    function getSavedImage(slotId) {
+      try {
+        return localStorage.getItem("ga_slide_img_" + slotId);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveImage(slotId, dataUrl) {
+      try {
+        localStorage.setItem("ga_slide_img_" + slotId, dataUrl);
+      } catch (e) {}
+    }
+
+    function triggerUpload(slotId) {
+      activeSlotId = slotId;
+      const input = document.getElementById("screenshotInput");
+      input.value = "";
+      input.click();
+    }
+
+    document.getElementById("screenshotInput").addEventListener("change", function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !activeSlotId) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        saveImage(activeSlotId, ev.target.result);
+        renderSlides();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function renderScreenshotSlot(shot) {
+      const saved = getSavedImage(shot.id);
+      if (saved) {
+        return `
+          <div onclick="triggerUpload('${shot.id}')" title="Cliquer pour changer l'image"
+               class="group relative cursor-pointer bg-[#F0FDF4] p-3 flex flex-col items-center justify-center min-h-[360px]">
+            <img src="${saved}" alt="${shot.title}" class="max-h-[360px] w-auto object-contain shadow-md" />
+            <div class="mt-2.5 text-xs font-bold text-black text-center">${shot.title}</div>
+            <div class="no-print absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+              <span class="px-4 py-2 bg-[#86EFAC] text-black text-xs font-bold">Changer l'image</span>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div onclick="triggerUpload('${shot.id}')"
+             class="cursor-pointer bg-[#F0FDF4] hover:bg-[#DCFCE7] transition p-6 flex flex-col items-center justify-center text-center min-h-[360px] border-l-4 border-[#22C55E]">
+          <div class="text-xs font-black uppercase tracking-widest text-[#15803D] mb-2">Capture d'écran à insérer</div>
+          <div class="text-base font-bold text-black max-w-xs leading-snug">${shot.title}</div>
+          <div class="no-print mt-4 px-4 py-1.5 bg-white text-black text-xs font-semibold shadow-sm">
+            Cliquer pour importer la capture
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSlideHTML(s, idx) {
+      const hiddenClass = !showAll && idx !== currentSlide ? "hidden" : "";
+
+      if (s.layout === "cover") {
+        return `
+          <div class="slide-canvas ${hiddenClass} min-h-[560px] flex flex-col justify-between relative overflow-hidden">
+            <div class="h-3 w-full bg-[#86EFAC]"></div>
+
+            <div class="p-10 md:p-14 flex-1 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-black tracking-widest uppercase text-[#15803D] bg-[#DCFCE7] px-3.5 py-1.5">
+                  ${s.section}
+                </div>
+                <div class="text-sm font-black tracking-tight text-black">
+                  AZURE GROUP &nbsp;|&nbsp; <span class="text-[#16A34A]">green</span>Agency
+                </div>
+              </div>
+
+              <div class="my-auto py-8 max-w-3xl">
+                <div class="w-16 h-1.5 bg-[#22C55E] mb-6"></div>
+                <h1 class="text-5xl md:text-6xl font-black tracking-tight text-black leading-none">
+                  ${s.title}
+                </h1>
+                <p class="text-xl md:text-2xl text-neutral-800 font-semibold mt-4">
+                  ${s.subtitle}
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8">
+                ${s.pillars.map(p => `
+                  <div class="bg-[#F0FDF4] p-5 border-t-4 border-[#22C55E]">
+                    <div class="text-xs font-black text-[#15803D] mb-1">${p.num}</div>
+                    <div class="font-bold text-base text-black">${p.title}</div>
+                    <div class="text-xs text-neutral-700 mt-1.5 leading-relaxed">${p.desc}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const shotsCount = (s.screenshots || []).length;
+      const rightColGrid = shotsCount > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1";
+
+      return `
+        <div class="slide-canvas ${hiddenClass} min-h-[560px] flex flex-col justify-between relative overflow-hidden">
+          <div class="h-2.5 w-full bg-[#86EFAC]"></div>
+
+          <div class="p-8 md:p-12 flex-1 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-4 pb-5 border-b border-neutral-200">
+              <div class="flex items-center gap-3">
+                <span class="px-3 py-1 bg-[#86EFAC] text-black font-black text-sm">${s.num}</span>
+                <span class="text-xs font-black uppercase tracking-widest text-[#15803D]">${s.section}</span>
+              </div>
+              <div class="text-xs font-black tracking-tight text-black">
+                <span class="text-[#16A34A]">green</span>Agency
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-auto py-6">
+              <div class="lg:col-span-${shotsCount > 1 ? '6' : '7'} space-y-5">
+                <div>
+                  <h2 class="text-2xl md:text-3xl font-black text-black leading-tight">${s.title}</h2>
+                  <p class="text-sm font-medium text-neutral-700 mt-1.5">${s.subtitle}</p>
+                </div>
+
+                <div class="space-y-3.5 pt-1">
+                  ${s.points.map(pt => `
+                    <div class="bg-[#F0FDF4] p-4 border-l-4 border-[#22C55E] flex items-start gap-4">
+                      <span class="text-sm font-black text-[#15803D] shrink-0 mt-0.5">${pt.num}</span>
+                      <div>
+                        <div class="font-bold text-sm text-black">${pt.title}</div>
+                        <div class="text-xs text-neutral-800 leading-relaxed mt-1">${pt.text}</div>
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div class="lg:col-span-${shotsCount > 1 ? '6' : '5'} grid ${rightColGrid} gap-4">
+                ${(s.screenshots || []).map(renderScreenshotSlot).join("")}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-4 border-t border-neutral-200 text-xs font-semibold text-neutral-500">
+              <span>Guide de fonctionnement & navigation — Green Agency</span>
+              <span class="text-black font-bold">${s.num} / 10</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPills() {
+      const nav = document.getElementById("pillNav");
+      nav.innerHTML = SLIDES.map((s, i) => {
+        const active = !showAll && i === currentSlide;
+        return `
+          <button onclick="goToSlide(${i})"
+                  class="px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+                    active
+                      ? "bg-[#4ADE80] text-black"
+                      : "bg-white text-neutral-700 hover:bg-[#ECFDF5]"
+                  }">
+            ${s.num}. ${s.section}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderSlides() {
+      document.getElementById("slidesContainer").innerHTML = SLIDES.map(renderSlideHTML).join("");
+      const num = String(currentSlide + 1).padStart(2, "0");
+      document.getElementById("slideCounter").textContent = `${num} / ${SLIDES.length}`;
+      document.getElementById("btnViewMode").textContent = showAll ? "Mode Diaporama (1 par 1)" : "Vue complète (10 slides)";
+      renderPills();
+    }
+
+    function changeSlide(delta) {
+      showAll = false;
+      currentSlide = (currentSlide + delta + SLIDES.length) % SLIDES.length;
+      renderSlides();
+    }
+
+    function goToSlide(idx) {
+      showAll = false;
+      currentSlide = idx;
+      renderSlides();
+    }
+
+    function toggleAllSlides() {
+      showAll = !showAll;
+      renderSlides();
+    }
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") changeSlide(1);
+      if (e.key === "ArrowLeft") changeSlide(-1);
+    });
+
+    renderSlides();
+  </script>
+</body>
+</html>

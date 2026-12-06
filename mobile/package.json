@@ -1,0 +1,44 @@
+{
+  "name": "green-agency-mobile",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@expo-google-fonts/montserrat": "^0.4.2",
+    "@expo-google-fonts/poppins": "^0.4.1",
+    "@expo-google-fonts/roboto": "^0.4.3",
+    "@expo/vector-icons": "^15.0.2",
+    "expo": "~58.0.21",
+    "expo-constants": "~58.0.14",
+    "expo-font": "~58.0.11",
+    "expo-linking": "~58.0.15",
+    "expo-notifications": "~58.0.10",
+    "expo-router": "~58.0.28",
+    "expo-secure-store": "~58.0.2",
+    "expo-splash-screen": "~58.0.12",
+    "expo-status-bar": "~58.0.4",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.0",
+    "react-native-safe-area-context": "~5.10.1",
+    "react-native-screens": "~4.30.0",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "@expo/ngrok": "^4.1.3",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "sync-ip": "node scripts/sync-ip.js",
+    "start": "node scripts/start-expo.js",
+    "android": "node scripts/start-expo.js --android",
+    "ios": "node scripts/start-expo.js --ios",
+    "web": "node scripts/start-expo.js --web",
+    "start:tunnel": "expo start --tunnel ngrok",
+    "build:apk": "node -e \"process.env.EAS_NO_VCS='1';process.env.EAS_PROJECT_ROOT=process.cwd();const r=require('child_process').spawnSync('npx',['eas-cli@latest','build','-p','android','--profile','preview'],{stdio:'inherit',shell:true});process.exit(r.status||0)\""
+  },
+  "private": true
+}

@@ -1,0 +1,269 @@
+// Green Agency — Prisma Schema v2.0 (Multi-Tenant + Rule Engine Dynamique)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// UTILISATEURS — RBAC strict
+// ============================================================
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  // AZURE_ADMIN : accès total back-office (Azure Group)
+  // MANAGER     : directeur d'agence, contrôle + scénarios
+  // OPERATOR    : agent de sécurité, lecture + contrôle limité
+  role         String    @default("MANAGER")
+  agencyId     String?   // NULL pour les AZURE_ADMIN
+  agency       Agency?   @relation(fields: [agencyId], references: [id])
+  iloqPersonId String?   // Identifiant ou nom iLOQ associé pour cibler les notifications d'accès
+  pushToken    String?   // Expo Push Token de l'appareil personnel de l'utilisateur
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+// ============================================================
+// AGENCE (TENANT)
+// ============================================================
+model Agency {
+  id          String   @id @default(cuid())
+  name        String
+  address     String
+  timezone    String   @default("Africa/Casablanca")
+  networkCidr String?  // ex: "192.168.10.0/24" — plage réseau de l'agence
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  users        User[]
+  locks        Lock[]
+  devices      Device[]
+  scenarios    Scenario[]
+  iloqConfig   IloqConfig?
+  energyTariff EnergyTariff?
+}
+
+// ============================================================
+// FACTURATION ÉNERGIE par Tenant (date de facturation + tranches, en MAD)
+// ============================================================
+model EnergyTariff {
+  id                 String  @id @default(cuid())
+  agencyId           String  @unique
+  agency             Agency  @relation(fields: [agencyId], references: [id])
+  billingDay         Int     @default(1)   // Jour du mois où démarre le cycle de facturation (1-28)
+  selectiveThreshold Float   @default(150) // Au-delà (kWh/cycle) : tarif de la tranche appliqué à toute la consommation
+  tranchesJson       String?               // [{ "upTo": 100, "rate": 0.9010 }, ..., { "upTo": null, "rate": 1.5958 }]
+}
+
+// ============================================================
+// CONFIG iLOQ par Tenant (Admin uniquement)
+// ============================================================
+model IloqConfig {
+  id           String  @id @default(cuid())
+  agencyId     String  @unique
+  agency       Agency  @relation(fields: [agencyId], references: [id])
+  webhookToken String  // Token secret pour valider les webhooks entrants iLOQ
+  apiUrl       String? // URL optionnelle de l'API iLOQ Bridge
+}
+
+// ============================================================
+// SERRURES iLOQ
+// ============================================================
+model Lock {
+  id          String    @id @default(cuid())
+  iloqId      String    @unique // ID interne iLOQ
+  agencyId    String
+  name        String
+  location    String
+  status      String    @default("unknown") // open | closed | unknown | error
+  lastEventAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  agency           Agency            @relation(fields: [agencyId], references: [id])
+  events           LockEvent[]
+  scenarioTriggers ScenarioTrigger[]
+}
+
+model LockEvent {
+  id          String   @id @default(cuid())
+  lockId      String
+  userName    String
+  eventType   String   // opened | closed | access_denied | forced
+  occurredAt  DateTime
+  authorized  Boolean  @default(true)
+  description String?
+  createdAt   DateTime @default(now())
+
+  lock Lock @relation(fields: [lockId], references: [id])
+}
+
+// ============================================================
+// ÉQUIPEMENTS SHELLY
+// ============================================================
+model Device {
+  id        String   @id @default(cuid())
+  agencyId  String
+  name      String                    // "Éclairage Hall d'accueil"
+  category  String   @default("RELAY") // LIGHTING | HVAC | SENSOR | RELAY | SECURITY
+  location  String   @default("Tableau Électrique")
+  icon      String?
+
+  // Config technique — masquée pour les MANAGER / OPERATOR
+  deviceId   String?  @unique // MAC / id Shelly (MQTT)
+  isCritical Boolean  @default(false) // lecture seule
+  ipAddress String?  // "192.168.10.45" (remplace l'ancien shellyId)
+  channel   Int      @default(0) // Canal Shelly : 0 ou 1
+  model     String?  // "Shelly Pro 1", "Shelly 2.5", etc.
+
+  isOn        Boolean  @default(false)
+  powerWatts  Float    @default(0)
+  isOnline    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  agency          Agency                   @relation(fields: [agencyId], references: [id])
+  energyRecords   EnergyRecord[]
+  scenarioActions ScenarioAction[]
+  channelStates   ShellyChannelState[]
+  telemetryLogs   ShellyTelemetryArchive[]
+}
+
+// État courant consolidé par canal Shelly (taille fixe O(N), 0 saturation mémoire)
+model ShellyChannelState {
+  id                Int       @id @default(autoincrement())
+  deviceId          String
+  agencyId          String
+  shellyMac         String
+  channelNumber     Int       @default(0)
+  label             String
+  output            Boolean?
+  inputState        Boolean?
+  voltage           Float?
+  currentAmp        Float?
+  activePowerW      Float?
+  apparentPowerVa   Float?
+  frequencyHz       Float?
+  powerFactor       Float?
+  energyWh          Float?
+  returnedEnergyWh  Float?
+  temperatureC      Float?
+  lastPayload       String?
+  lastUpdatedAt     DateTime  @default(now())
+  lastReceivedAt    DateTime?
+  dataQualityStatus String    @default("valid") // valid | offline | cloud_only
+  mqttPrefix        String?
+  generation        Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([deviceId, channelNumber])
+  @@index([agencyId])
+  @@index([shellyMac, channelNumber])
+}
+
+// Archive temporelle intelligente avec filtrage anti-doublon, agrégation horaire et plafond mémoire
+model ShellyTelemetryArchive {
+  id                Int      @id @default(autoincrement())
+  deviceId          String
+  agencyId          String
+  shellyMac         String
+  channelNumber     Int      @default(0)
+  output            Boolean?
+  inputState        Boolean?
+  voltage           Float?
+  currentAmp        Float?
+  activePowerW      Float?
+  apparentPowerVa   Float?
+  frequencyHz       Float?
+  powerFactor       Float?
+  energyWh          Float?
+  returnedEnergyWh  Float?
+  temperatureC      Float?
+  lastPayload       String?
+  dataQualityStatus String   @default("valid")
+  source            String   @default("mqtt") // mqtt | lan_poll | command | rollup_1h
+  recordedAt        DateTime @default(now())
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([agencyId, recordedAt])
+  @@index([deviceId, channelNumber, recordedAt])
+  @@index([recordedAt])
+}
+
+model EnergyRecord {
+  id         String   @id @default(cuid())
+  deviceId   String
+  watts      Float
+  kwhTotal   Float    @default(0)
+  recordedAt DateTime @default(now())
+
+  device Device @relation(fields: [deviceId], references: [id])
+}
+
+// ============================================================
+// MOTEUR DE SCÉNARIOS DYNAMIQUES
+// ============================================================
+model Scenario {
+  id              String    @id @default(cuid())
+  agencyId        String
+  name            String
+  description     String?
+  isActive        Boolean   @default(true)
+  createdByUserId String?
+  lastFiredAt     DateTime?
+  fireCount       Int       @default(0)
+  createdAt       DateTime  @default(now())
+
+  agency     Agency              @relation(fields: [agencyId], references: [id])
+  trigger    ScenarioTrigger?
+  actions    ScenarioAction[]
+  executions ScenarioExecution[]
+}
+
+// UN Scénario = UN Déclencheur
+model ScenarioTrigger {
+  id           String  @id @default(cuid())
+  scenarioId   String  @unique
+  // LOCK_OPENED | LOCK_CLOSED | SCHEDULE | DEVICE_STATE_CHANGE
+  type         String
+
+  // Champs selon le type :
+  lockId       String? // Si LOCK_OPENED | LOCK_CLOSED
+  scheduleExpr String? // Si SCHEDULE — expression cron ex: "0 8 * * 1-5"
+  deviceId     String? // Si DEVICE_STATE_CHANGE
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  lock     Lock?    @relation(fields: [lockId], references: [id])
+}
+
+// UN Scénario peut avoir N Actions (ordonnées)
+model ScenarioAction {
+  id         String @id @default(cuid())
+  scenarioId String
+  deviceId   String
+  command    String // ON | OFF | TOGGLE
+  delayMs    Int    @default(0)  // Délai avant exécution
+  order      Int    @default(0)  // Ordre d'exécution
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  device   Device   @relation(fields: [deviceId], references: [id])
+}
+
+model ScenarioExecution {
+  id          String   @id @default(cuid())
+  scenarioId  String
+  triggeredAt DateTime @default(now())
+  success     Boolean
+  details     String?
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id])
+}
